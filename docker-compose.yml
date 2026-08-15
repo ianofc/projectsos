@@ -1,0 +1,42 @@
+services:
+  # Database Service (PostgreSQL)
+  db:
+    image: postgres:15-alpine
+    container_name: io-project-os-db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: io_project_os
+    ports:
+      - "54322:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d io_project_os"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Next.js Application Service
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: io-project-os-web
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_SUPABASE_URL=http://localhost:54322
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=placeholder-anon-key
+      - SUPABASE_SERVICE_ROLE_KEY=placeholder-service-key
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+    driver: local
